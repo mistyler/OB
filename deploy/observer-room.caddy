@@ -1,0 +1,55 @@
+# =============================================================================
+# 观察室 · Caddy 站点片段（追加到 /etc/caddy/Caddyfile 末尾）
+#
+# 站点地址：https://observer.resumetime.icu   （正式，Caddy 自动签发 Let's Encrypt 证书）
+# 过渡兜底：https://150.158.39.166           （自签名，DNS 生效前仍可联调）
+#
+# 重要：本机 443 由共享的 Caddy 托管多个站点（aiby.asia / resumetime.icu / IP 站点）。
+# 本片段使用精确的站点地址，不会抢占已有站点；修改前由 install.sh 自动备份 Caddyfile，
+# 并用 `caddy validate` 校验通过后才 reload。
+#
+# 裸 IP 的 HTTPS 没有 SNI，Caddy 无法选证书（会报 tlsv1 alert internal error）。
+# 因此还必须在 /etc/caddy/Caddyfile 最顶部有且仅有一个全局块：
+#     {
+#         default_sni 150.158.39.166
+#     }
+# install.sh 会自动幂等地添加；普通浏览器访问域名自带 SNI，不影响已有站点。
+# =============================================================================
+
+# ---- 正式域名（主入口）----
+# 不加 tls internal：Caddy 自动向 Let's Encrypt 申请并续期受信任证书。
+# 前提：observer.resumetime.icu 的 A 记录指向本机、80/443 公网可达（ACME HTTP-01/TLS-ALPN）。
+# DNS 未生效时 Caddy 会在后台重试签发，不影响其他站点；IP 兜底块仍可用。
+observer.resumetime.icu {
+    # 网页一次最多 20 张截图，正文含 base64，留 13MB 与服务端 12MB 上限一致。
+    request_body {
+        max_size 13MB
+    }
+
+    encode zstd gzip
+
+    # 反代到本地容器；传递真实客户端 IP，供基础限流与日志使用。
+    reverse_proxy 127.0.0.1:13003 {
+        header_up X-Real-IP {remote_host}
+    }
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    }
+}
+
+# ---- 过渡兜底：自签名 IP 站点 ----
+# DNS 生效、正式域名证书签发成功后可整块删除；保留期间不影响正式域名。
+https://150.158.39.166 {
+    tls internal
+
+    request_body {
+        max_size 13MB
+    }
+
+    encode zstd gzip
+
+    reverse_proxy 127.0.0.1:13003 {
+        header_up X-Real-IP {remote_host}
+    }
+}

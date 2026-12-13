@@ -1,0 +1,13 @@
+# 不把本机数据、密钥、构建产物或大文件送进镜像构建上下文。
+.git
+.output
+.data
+.env
+.env.*
+!.env.example
+.env.production
+ios
+tests
+*.md
+.DS_Store
+node_modules

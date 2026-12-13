@@ -1,0 +1,46 @@
+# =============================================================================
+# 观察室 · systemd 单元（不使用 Docker 时的备选部署方式）
+# 需先在服务器安装 Node >= 22.13 与 python3。
+#
+#   sudo cp deploy/observer-room.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now observer-room
+#   sudo journalctl -u observer-room -f
+#
+# EnvironmentFile 指向 /opt/observer-room/.env（权限 600）。
+# =============================================================================
+[Unit]
+Description=观察室 Observer Room (Node single-process web+api)
+Documentation=file:///opt/observer-room/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=observer
+Group=observer
+WorkingDirectory=/opt/observer-room
+EnvironmentFile=/opt/observer-room/.env
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3000
+Environment=DATA_DIR=/opt/observer-room/.data
+ExecStart=/usr/bin/node server/index.mjs
+Restart=on-failure
+RestartSec=3
+# 单进程同步生成；不要开多实例（加密 SQLite + 内存互斥锁）。
+# 关闭请求正文日志由应用自身保证；此处仅限制 journal 体量。
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=observer-room
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/observer-room/.data
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

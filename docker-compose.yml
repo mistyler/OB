@@ -1,0 +1,35 @@
+name: observer-room
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: observer-room:latest
+    container_name: observer-room
+    restart: unless-stopped
+    # 全部环境变量来自服务器上的 .env（含 DATA_KEY、AI 密钥，不入库、不进镜像）。
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOST: "0.0.0.0"
+      DATA_DIR: /data
+    # 仅监听服务器本机回环；公网入口由 Caddy 反代（HTTPS、Secure Cookie）。
+    ports:
+      - "127.0.0.1:${HOST_PORT:-13003}:3000"
+    volumes:
+      - ./data:/data
+    healthcheck:
+      # 用 / 而不是 /api/*：不创建会话 Cookie，也不会留下任何业务数据。
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    # 单进程、加密 SQLite；日志只含框架级错误，不记录请求正文。
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"

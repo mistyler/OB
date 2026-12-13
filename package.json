@@ -1,0 +1,17 @@
+{
+  "name": "observer-room",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "观察室 · 给彼此一个台阶",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.mjs",
+    "dev": "node --watch --env-file-if-exists=.env server/index.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check server/index.mjs && node --check server/domain.mjs && node --check server/model.mjs && node --check web/app.js",
+    "test:ui": "node tests/browser-check.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
